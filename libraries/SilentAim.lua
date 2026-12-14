@@ -21,7 +21,19 @@ local function solve(origin)
 	return Core.aimPoint(origin, part, cfg)
 end
 
+local lastPick = 0
 local function refresh()
+	-- Sample the current part every heartbeat (cheap, feeds motion history),
+	-- but throttle full target selection + ping polling to ~30Hz: pickTarget
+	-- walks every player and raycasts visibility for the sticky target.
+	if SilentAim.part and SilentAim.part.Parent then
+		Core.sample(SilentAim.part)
+	end
+	local now = os.clock()
+	if now - lastPick < 0.033 then
+		return
+	end
+	lastPick = now
 	Core.updatePing()
 	local target, part = Core.pickTarget(cfg, SilentAim.target)
 	SilentAim.target = target

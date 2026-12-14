@@ -44,11 +44,13 @@ function Hitbox.start(cfg)
 							Massless = part.Massless,
 						}
 					end
-					-- Reapplied every frame: games that reset sizes would otherwise drop the expansion for a frame.
-					part.Size = Vector3.new(size, size, size)
-					part.Transparency = cfg.Transparency
-					part.CanCollide = false
-					part.Massless = true
+					-- Reapplied every frame in case the game resets them, but only
+					-- written when actually different (property writes are not free).
+					local wantSize = Vector3.new(size, size, size)
+					if part.Size ~= wantSize then part.Size = wantSize end
+					if part.Transparency ~= cfg.Transparency then part.Transparency = cfg.Transparency end
+					if part.CanCollide then part.CanCollide = false end
+					if not part.Massless then part.Massless = true end
 				end
 			end
 		end

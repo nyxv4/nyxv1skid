@@ -250,7 +250,6 @@ pcall(function()
 	vape.Libraries.projectileaimlib = loadstring(downloadFile('NYX/libraries/ProjectileAim.lua'), 'projectileaimlib')(aimCore)
 	vape.Libraries.framebuffer = loadstring(downloadFile('NYX/libraries/FrameBuffer.lua'), 'framebuffer')()
 	vape.Libraries.reachshift = loadstring(downloadFile('NYX/libraries/ReachShift.lua'), 'reachshift')()
-	vape.Libraries.aimshake = loadstring(downloadFile('NYX/libraries/AimShake.lua'), 'aimshake')(vape.Libraries.framebuffer)
 	vape.Libraries.killauraLib = loadstring(downloadFile('NYX/libraries/Killaura.lua'), 'killauraLib')(aimCore, vape.Libraries.reachshift)
 	vape.Libraries.kitprofiles = loadstring(downloadFile('NYX/libraries/KitProfiles.lua'), 'kitprofiles')()
 	vape.Libraries.barfinder = loadstring(downloadFile('NYX/libraries/BarFinder.lua'), 'barfinder')()
@@ -406,18 +405,7 @@ run(function()
 	local CircleObject
 	local RightClick
 	local ShowTarget
-	local ShakeToggle
-	local ShakeStartDistance
-	local ShakeMaxDistance
-	local ShakeStrength
-	local ShakeSpeed
-	local ShakeSmoothness
-	local ShakeFadeSpeed
 	local moveConst = Vector2.new(1, 0.77) * math.rad(0.5)
-	local shakeLevel = 0
-	local shakeClock = 0
-	local shakeScreen = nil
-	local shakeSeed = Random.new():NextNumber() * 1000
 
 	local function wrapAngle(num)
 		num = num % math.pi
@@ -426,17 +414,6 @@ run(function()
 		return num
 	end
 
-	local function shakeProximityTarget()
-		if not shakeScreen then return 0 end
-		local mousePos = inputService.TouchEnabled and (gameCamera.ViewportSize / 2) or inputService:GetMouseLocation()
-		local dist = (shakeScreen - mousePos).Magnitude
-		local inner = math.min(ShakeStartDistance.Value, ShakeMaxDistance.Value)
-		local outer = math.max(ShakeStartDistance.Value, ShakeMaxDistance.Value)
-		if outer <= 0 or dist >= outer then return 0 end
-		if inner <= 0 or dist <= inner or outer <= inner then return 1 end
-		return (outer - dist) / (outer - inner)
-	end
-	
 	AimAssist = vape.Categories.Combat:CreateModule({
 		Name = 'AimAssist',
 		Function = function(callback)
@@ -446,12 +423,7 @@ run(function()
 			if callback then
 				local ent
 				local rightClicked = not RightClick.Enabled or inputService:IsMouseButtonPressed(1)
-				shakeLevel = 0
-				shakeClock = 0
-				shakeScreen = nil
 				AimAssist:Clean(runService.RenderStepped:Connect(function(dt)
-					shakeScreen = nil
-					shakeClock += dt
 					if CircleObject then
 						CircleObject.Position = inputService:GetMouseLocation()
 					end
@@ -475,8 +447,8 @@ run(function()
 								targetinfo.Targets[ent] = tick() + 1
 							end
 
-							local shakeViewport, shakeOnScreen = gameCamera:WorldToViewportPoint(ent[Part.Value].Position)
-							shakeScreen = (shakeOnScreen and shakeViewport.Z > 0) and Vector2.new(shakeViewport.X, shakeViewport.Y) or nil
+							
+							
 
 							if new ~= Vector3.zero then
 								local diffYaw = wrapAngle(math.atan2(facing.X, facing.Z) - math.atan2(new.X, new.Z))
@@ -484,22 +456,10 @@ run(function()
 								local angle = Vector2.new(diffYaw, diffPitch) // (moveConst * UserSettings():GetService('UserGameSettings').MouseSensitivity)
 
 								angle *= math.min(Speed.Value * dt, 1)
-								if shakeLevel > 0.001 then
-									local t = shakeClock * (ShakeSpeed and ShakeSpeed.Value or 2.5)
-									local px = (ShakeStrength and ShakeStrength.Value or 0) * shakeLevel * 2
-									angle += Vector2.new(math.noise(t, shakeSeed, 0), math.noise(shakeSeed, t * 0.9, 0)) * px
-								end
 								mousemoverel(angle.X, angle.Y)
 							end
 						end
 					end
-
-					local shakeTarget = (ShakeToggle and ShakeToggle.Enabled and ShakeStartDistance and ShakeMaxDistance) and shakeProximityTarget() or 0
-					local shakeRate = (shakeTarget > shakeLevel)
-						and (ShakeSmoothness and ShakeSmoothness.Value or 8)
-						or (ShakeFadeSpeed and ShakeFadeSpeed.Value or 10)
-					shakeLevel += (shakeTarget - shakeLevel) * (1 - math.exp(-shakeRate * dt))
-					if shakeLevel < 0.001 and shakeTarget == 0 then shakeLevel = 0 end
 				end))
 	
 				if RightClick.Enabled then
@@ -610,67 +570,6 @@ run(function()
 	})
 	ShowTarget = AimAssist:CreateToggle({
 		Name = 'Show target info'
-	})
-	ShakeToggle = AimAssist:CreateToggle({
-		Name = 'Shake',
-		Default = false,
-		Tooltip = 'screen shake that only activates near enemies',
-		Function = function(callback)
-			for _, opt in {ShakeStartDistance, ShakeMaxDistance, ShakeStrength, ShakeSpeed, ShakeSmoothness, ShakeFadeSpeed} do
-				if opt and opt.Object then opt.Object.Visible = callback end
-			end
-		end
-	})
-	ShakeStartDistance = AimAssist:CreateSlider({
-		Name = 'Shake Start',
-		Min = 0,
-		Max = 500,
-		Default = 50,
-		Visible = false,
-		Tooltip = 'screen distance (px) where shake is at full strength'
-	})
-	ShakeMaxDistance = AimAssist:CreateSlider({
-		Name = 'Shake Max Distance',
-		Min = 0,
-		Max = 1500,
-		Default = 300,
-		Visible = false,
-		Tooltip = 'screen distance (px) where shake turns off'
-	})
-	ShakeStrength = AimAssist:CreateSlider({
-		Name = 'Shake Strength',
-		Min = 0,
-		Max = 10,
-		Default = 2,
-		Visible = false,
-		Tooltip = 'overall shake intensity, 0 disables'
-	})
-	ShakeSpeed = AimAssist:CreateSlider({
-		Name = 'Shake Speed',
-		Min = 0.1,
-		Max = 20,
-		Default = 2.5,
-		Decimal = 10,
-		Visible = false,
-		Tooltip = 'frequency of the shake'
-	})
-	ShakeSmoothness = AimAssist:CreateSlider({
-		Name = 'Shake Smoothness',
-		Min = 0.5,
-		Max = 20,
-		Default = 8,
-		Decimal = 10,
-		Visible = false,
-		Tooltip = 'how quickly shake fades in'
-	})
-	ShakeFadeSpeed = AimAssist:CreateSlider({
-		Name = 'Shake Fade Speed',
-		Min = 0.5,
-		Max = 30,
-		Default = 12,
-		Decimal = 10,
-		Visible = false,
-		Tooltip = 'how quickly shake fades out'
 	})
 end)
 	
@@ -6815,6 +6714,15 @@ run(function()
 	local Mode
 	local IDBox
 	local cloned = {}
+	local savedAnimate = {}
+	local function restoreAnimate()
+		for anim, oldId in pairs(savedAnimate) do
+			if anim and anim.Parent then
+				anim.AnimationId = oldId
+			end
+		end
+		table.clear(savedAnimate)
+	end
 
 	local function itemAdded(obj, manual)
 		if (obj:IsA('Accessory') or obj:IsA('ShirtGraphic') or obj:IsA('Shirt') or obj:IsA('Pants') or obj:IsA('BodyColors') or manual) and not cloned[obj] then
@@ -6825,6 +6733,7 @@ run(function()
 
 	local function localAdded(char)
 		table.clear(cloned)
+		restoreAnimate()
 		if Mode.Value == 'Character' then
 			local success, description = pcall(function()
 				return playersService:GetHumanoidDescriptionFromUserId(IDBox.Value == '' and 239702688 or tonumber(IDBox.Value))
@@ -6898,15 +6807,20 @@ run(function()
 					local animate = char.Character:FindFirstChild('Animate')
 					if not animate then return end
 
-					for _, item in desc.Items do
+					for _, item in (type(data.Items) == 'table' and data.Items or {}) do
 						local itemtype = item.Name:split(' ')[2]:lower()
-						if itemtype ~= 'animation' then
+						local slot = itemtype ~= 'animation' and animate[itemtype] and animate[itemtype]:FindFirstChildWhichIsA('Animation')
+						if slot then
 							local suc, obj = pcall(function()
 								return game:GetObjects('rbxassetid://'..item.Id)
 							end)
 
-							if suc then
-								animate[itemtype]:FindFirstChildWhichIsA('Animation').AnimationId = obj[1]:FindFirstChildWhichIsA('Animation', true).AnimationId
+							if suc and obj[1] then
+								local src = obj[1]:FindFirstChildWhichIsA('Animation', true)
+								if src then
+									if savedAnimate[slot] == nil then savedAnimate[slot] = slot.AnimationId end
+									slot.AnimationId = src.AnimationId
+								end
 							end
 						end
 					end
@@ -6929,6 +6843,7 @@ run(function()
 				end
 			else
 				table.clear(cloned)
+				restoreAnimate()
 			end
 		end,
 		Tooltip = 'Changes your character or animation to a specific ID (animation packs or userid\'s only)'
@@ -6955,6 +6870,103 @@ run(function()
 	})
 end)
 	
+run(function()
+	local AnimationPlayer
+	local AnimBox
+	local Priority
+	local Speed
+	local track
+	local animInst
+
+	local function stopTrack()
+		if track then
+			pcall(function() track:Stop(0) end)
+			pcall(function() track:Destroy() end)
+			track = nil
+		end
+		if animInst then
+			animInst:Destroy()
+			animInst = nil
+		end
+	end
+
+	local function playOn(charOrEntity)
+		stopTrack()
+		local character = charOrEntity and (charOrEntity.Character or charOrEntity)
+		local humanoid = character and character:FindFirstChildOfClass('Humanoid')
+		local animator = humanoid and humanoid:FindFirstChildOfClass('Animator')
+		local id = AnimBox and tostring(AnimBox.Value or ''):match('%d+')
+		if not animator or not id then return end
+		local anim = Instance.new('Animation')
+		anim.AnimationId = 'rbxassetid://' .. id
+		local ok, loaded = pcall(function() return animator:LoadAnimation(anim) end)
+		if not ok or not loaded then
+			anim:Destroy()
+			return
+		end
+		animInst = anim
+		track = loaded
+		track.Priority = (Priority and Priority.Value and Enum.AnimationPriority[Priority.Value]) or Enum.AnimationPriority.Action4
+		track:Play(0.1)
+		if Speed then track:AdjustSpeed(Speed.Value) end
+	end
+
+	AnimationPlayer = vape.Categories.Utility:CreateModule({
+		Name = 'AnimationPlayer',
+		Function = function(callback)
+			if callback then
+				if entitylib.isAlive and entitylib.character then
+					playOn(entitylib.character)
+				end
+				AnimationPlayer:Clean(entitylib.Events.LocalAdded:Connect(function(char)
+					if AnimationPlayer.Enabled then
+						playOn(char)
+					end
+				end))
+				-- Deliberately no Humanoid state changes (no ChangeState /
+				-- SetStateEnabled / PlatformStand) and no Animate-script slot
+				-- edits: playback is visual only and can never force the
+				-- Swimming (or any other) Humanoid state during normal movement.
+			else
+				stopTrack()
+			end
+		end,
+		Tooltip = 'Plays an animation on yourself (visual only; id box takes the numeric asset id)'
+	})
+	AnimBox = AnimationPlayer:CreateTextBox({
+		Name = 'Animation',
+		Placeholder = 'anim id (numbers only)',
+		Function = function()
+			if AnimationPlayer.Enabled then
+				AnimationPlayer:Toggle()
+				AnimationPlayer:Toggle()
+			end
+		end
+	})
+	Priority = AnimationPlayer:CreateDropdown({
+		Name = 'Priority',
+		List = {'Action4', 'Action3', 'Action2', 'Action', 'Movement', 'Idle', 'Core'},
+		Default = 'Action4',
+		Function = function(val)
+			if track then
+				track.Priority = Enum.AnimationPriority[val] or Enum.AnimationPriority.Action4
+			end
+		end
+	})
+	Speed = AnimationPlayer:CreateSlider({
+		Name = 'Speed',
+		Min = 0.1,
+		Max = 2,
+		Decimal = 10,
+		Default = 1,
+		Function = function(val)
+			if track then
+				track:AdjustSpeed(val)
+			end
+		end
+	})
+end)
+
 run(function()
 	local FOV
 	local Value

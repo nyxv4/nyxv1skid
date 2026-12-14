@@ -74,21 +74,31 @@ function Core.motion(part)
 	end
 	local history = histories[part]
 	if not history or #history < 4 then
-		return fallback, 0.5
+		return fallback, 0.5, Vector3.zero
 	end
 	local n = #history
 	local first, middle, last = history[1], history[math.floor(n / 2)], history[n]
 	local dtA = middle.t - first.t
 	local dtB = last.t - middle.t
-	local dtAll = last.t - first.t
-	if dtA < 0.01 or dtB < 0.01 or dtAll < 0.03 then
-		return fallback, 0.5
+	if dtA < 0.01 or dtB < 0.01 then
+		return fallback, 0.5, Vector3.zero
 	end
 	local vA = (middle.p - first.p) / dtA
 	local vB = (last.p - middle.p) / dtB
-	local velocity = (last.p - first.p) / dtAll
+	-- Acceleration between segments: captures gravity while a target is
+	-- jumping/falling instead of treating vertical motion as constant-speed.
+	local accel = (vB - vA) / ((dtA + dtB) * 0.5)
+	if not Core.finite(accel) then
+		accel = Vector3.zero
+	elseif accel.Magnitude > 300 then
+		accel = accel.Unit * 300
+	end
+	-- Current velocity at the newest sample: vB is the average over the
+	-- last segment (velocity at its midpoint), so advance it by accel to
+	-- the endpoint. (last-first)/dtAll lags by up to ~0.15s instead.
+	local velocity = vB + accel * (dtB * 0.5)
 	if not Core.finite(velocity) or velocity.Magnitude > MAX_SPEED then
-		return Vector3.zero, 0
+		return Vector3.zero, 0, Vector3.zero
 	end
 	local stability = 0.5
 	local magA, magB = vA.Magnitude, vB.Magnitude
@@ -97,18 +107,24 @@ function Core.motion(part)
 	elseif magA <= 1 and magB <= 1 then
 		stability = 1
 	end
-	return velocity, stability
+	return velocity, stability, accel
 end
 
 -- speed <= 0: hitscan, only latency lead. gravity 0: straight projectile.
-function Core.intercept(origin, targetPos, targetVel, speed, gravity, latency)
+function Core.intercept(origin, targetPos, targetVel, speed, gravity, latency, targetAccel)
+	local accel = targetAccel or Vector3.zero
 	if type(speed) ~= "number" or speed <= 0 or speed ~= speed then
-		return targetPos + targetVel * latency, 0
+		local accelTerm = accel * (0.5 * latency * latency)
+		if accelTerm.Magnitude > 8 then accelTerm = accelTerm.Unit * 8 end
+		return targetPos + targetVel * latency + accelTerm, 0
 	end
 	local t = (targetPos - origin).Magnitude / speed
 	local aim = targetPos
 	for _ = 1, 6 do
-		aim = targetPos + targetVel * (t + latency) + Vector3.new(0, 0.5 * gravity * t * t, 0)
+		local horizon = t + latency
+		local accelTerm = accel * (0.5 * horizon * horizon)
+		if accelTerm.Magnitude > 8 then accelTerm = accelTerm.Unit * 8 end
+		aim = targetPos + targetVel * horizon + accelTerm + Vector3.new(0, 0.5 * gravity * t * t, 0)
 		t = (aim - origin).Magnitude / speed
 	end
 	return aim, t
@@ -116,13 +132,15 @@ end
 
 function Core.aimPoint(origin, part, cfg)
 	Core.sample(part)
-	local velocity, stability = Core.motion(part)
+	local velocity, stability, accel = Core.motion(part)
 	local lead = pingOneWay * 2 * cfg.PingLeadScale * (0.5 + 0.5 * stability)
 	local point
 	if cfg.hasProjectile and type(cfg.ProjectileSpeed) == "number" and cfg.ProjectileSpeed > 0 then
-		point = Core.intercept(origin, part.Position, velocity, cfg.ProjectileSpeed, cfg.Gravity, lead)
+		point = Core.intercept(origin, part.Position, velocity, cfg.ProjectileSpeed, cfg.Gravity, lead, accel)
 	else
-		point = part.Position + velocity * lead
+		local accelTerm = accel * (0.5 * lead * lead)
+		if accelTerm.Magnitude > 8 then accelTerm = accelTerm.Unit * 8 end
+		point = part.Position + velocity * lead + accelTerm
 	end
 	if not Core.finite(point) or (point - origin).Magnitude > cfg.MaxDistance then
 		return nil
