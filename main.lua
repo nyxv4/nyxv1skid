@@ -13,7 +13,7 @@ if type(setthreadidentity) == 'function' then
 end
 if shared.vape then pcall(function() shared.vape:Uninject() end) end
 
-local LOADER_URL = "https://raw.githubusercontent.com/nyxv4/nyx1/main/downloader.lua" 
+local LOADER_URL = "https://raw.githubusercontent.com/nyxv4/nyxv1skid/main/downloader.lua" 
 local _initArgs = ...
 if type(_initArgs) ~= "table" then _initArgs = {} end
 
@@ -66,7 +66,7 @@ local function checkForUpdates()
 		latest = cachedLatest
 	else
 		local ok, res = pcall(function()
-			return game:HttpGet('https://api.github.com/repos/nyxv4/nyx1/commits/main', true)
+			return game:HttpGet('https://api.github.com/repos/nyxv4/nyxv1skid/commits/main', true)
 		end)
 		latest = ok and type(res) == 'string' and res:match('"sha"%s*:%s*"(%x+)"')
 		if latest and #latest == 40 then
@@ -214,7 +214,7 @@ local function downloadFile(path, func, forceRef)
 		local res
 		for attempt = 1, 3 do
 			local suc, result = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/nyxv4/nyx1/' .. commit .. '/' .. select(1, path:gsub('^NYX/', '')), true)
+				return game:HttpGet('https://raw.githubusercontent.com/nyxv4/nyxv1skid/' .. commit .. '/' .. select(1, path:gsub('^NYX/', '')), true)
 			end)
 			if suc and type(result) == 'string' and #result > 0 and result ~= '404: Not Found' and not result:match('^%d%d%d:') and not result:match('^%s*<') then
 				res = result

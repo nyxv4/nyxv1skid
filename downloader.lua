@@ -25,7 +25,7 @@ local function downloadFile(path, func, forceRef)
 		local res
 		for attempt = 1, 3 do
 			local suc, result = pcall(function()
-				return game:HttpGet('https://raw.githubusercontent.com/nyxv4/nyx1/'..ref..'/'..select(1, path:gsub('^NYX/', '')), true)
+				return game:HttpGet('https://raw.githubusercontent.com/nyxv4/nyxv1skid/'..ref..'/'..select(1, path:gsub('^NYX/', '')), true)
 			end)
 			if suc and type(result) == 'string' and #result > 0 and result ~= '404: Not Found' and not result:match('^%d%d%d:') and not result:match('^%s*<') then
 				res = result
@@ -76,7 +76,7 @@ local function downloadPremadeProfiles(commit)
 		makefolder('NYX/profiles/premade')
 	end
 	local success, response = pcall(function()
-		return game:HttpGet('https://api.github.com/repos/nyxv4/nyx1/contents/profiles/premade?ref=' .. commit)
+		return game:HttpGet('https://api.github.com/repos/nyxv4/nyxv1skid/contents/profiles/premade?ref=' .. commit)
 	end)
 	if success and response then
 		local ok, files = pcall(function() return httpService:JSONDecode(response) end)
@@ -125,7 +125,7 @@ if not shared.VapeDeveloper then
 			h = latest
 		else
 			local ok, res = pcall(function()
-				return game:HttpGet('https://api.github.com/repos/nyxv4/nyx1/commits/main', true)
+				return game:HttpGet('https://api.github.com/repos/nyxv4/nyxv1skid/commits/main', true)
 			end)
 			h = ok and type(res) == 'string' and res:match('"sha"%s*:%s*"(%x+)"')
 			if h and #h == 40 then
