@@ -373,11 +373,11 @@ if not guiFunc then
 	error('[NYX] syntax error in ' .. gui .. '.lua' .. '\n' .. errMsg .. context)
 end
 vape = guiFunc()
-if type(vape) == 'table' and type(vape.Categories) ~= 'table' then
+if type(vape) == 'table' and (type(vape.Categories) ~= 'table' or type(vape.Libraries) ~= 'table' or vape.Libraries.tween == nil) then
 	local altSource = fetchFile('NYX/guis/new.lua', buildCommit)
 	local altFunc = altSource and loadstring(altSource, 'gui')
 	local altVape = altFunc and altFunc()
-	if type(altVape) == 'table' and type(altVape.Categories) == 'table' and altVape.Load then
+	if type(altVape) == 'table' and type(altVape.Categories) == 'table' and type(altVape.Libraries) == 'table' and altVape.Load then
 		warn('[NYX] selected GUI is incompatible, fell back to new')
 		vape = altVape
 	end
@@ -409,6 +409,9 @@ do
 end
 
 shared.vape = vape
+if type(vape) == 'table' and type(vape.Libraries) ~= 'table' then
+	vape.Libraries = {}
+end
 task.wait(0.1)
 
 if getgenv().Closet then

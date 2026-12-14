@@ -147,6 +147,7 @@ if vape and not vape.Remove then
 		return module 
 	end
 end
+if vape and type(vape.Libraries) ~= 'table' then vape.Libraries = {} end
 local entitylib = vape.Libraries.entity
 local targetinfo = vape.Libraries.targetinfo
 
