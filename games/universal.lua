@@ -249,6 +249,7 @@ pcall(function()
 	vape.Libraries.silentaimlib = loadstring(downloadFile('NYX/libraries/SilentAim.lua'), 'silentaimlib')(aimCore)
 	vape.Libraries.projectileaimlib = loadstring(downloadFile('NYX/libraries/ProjectileAim.lua'), 'projectileaimlib')(aimCore)
 	vape.Libraries.framebuffer = loadstring(downloadFile('NYX/libraries/FrameBuffer.lua'), 'framebuffer')()
+	vape.Libraries.aimshake = loadstring(downloadFile('NYX/libraries/AimShake.lua'), 'aimshake')()
 	vape.Libraries.reachshift = loadstring(downloadFile('NYX/libraries/ReachShift.lua'), 'reachshift')()
 	vape.Libraries.killauraLib = loadstring(downloadFile('NYX/libraries/Killaura.lua'), 'killauraLib')(aimCore, vape.Libraries.reachshift)
 	vape.Libraries.kitprofiles = loadstring(downloadFile('NYX/libraries/KitProfiles.lua'), 'kitprofiles')()
@@ -405,6 +406,13 @@ run(function()
 	local CircleObject
 	local RightClick
 	local ShowTarget
+	local ShakeToggle
+	local ShakeStrength
+	local ShakeHorizontal
+	local ShakeVertical
+	local ShakeHSmooth
+	local ShakeVSmooth
+	local shakeInst = nil
 	local moveConst = Vector2.new(1, 0.77) * math.rad(0.5)
 
 	local function wrapAngle(num)
@@ -423,6 +431,23 @@ run(function()
 			if callback then
 				local ent
 				local rightClicked = not RightClick.Enabled or inputService:IsMouseButtonPressed(1)
+				if not shakeInst and vape.Libraries.aimshake then
+					shakeInst = vape.Libraries.aimshake.new()
+				end
+				if shakeInst then
+					shakeInst.dead = nil
+					AimAssist:Clean(function() shakeInst.dead = true end)
+					shakeInst:bind('NYXAimShakeUniversal', function()
+						return {
+							Enabled = AimAssist.Enabled and ShakeToggle and ShakeToggle.Enabled and entitylib.isAlive,
+							Strength = ShakeStrength and ShakeStrength.Value or 0,
+							Horizontal = ShakeHorizontal and ShakeHorizontal.Value or 0,
+							Vertical = ShakeVertical and ShakeVertical.Value or 0,
+							HSmooth = ShakeHSmooth and ShakeHSmooth.Value or 8,
+							VSmooth = ShakeVSmooth and ShakeVSmooth.Value or 8,
+						}
+					end)
+				end
 				AimAssist:Clean(runService.RenderStepped:Connect(function(dt)
 					if CircleObject then
 						CircleObject.Position = inputService:GetMouseLocation()
@@ -570,6 +595,63 @@ run(function()
 	})
 	ShowTarget = AimAssist:CreateToggle({
 		Name = 'Show target info'
+	})
+	ShakeToggle = AimAssist:CreateToggle({
+		Name = 'Shake',
+		Default = false,
+		Tooltip = 'visual camera shake while aiming',
+		Function = function(callback)
+			for _, opt in {ShakeStrength, ShakeHorizontal, ShakeVertical, ShakeHSmooth, ShakeVSmooth} do
+				if opt and opt.Object then opt.Object.Visible = callback end
+			end
+		end
+	})
+	ShakeStrength = AimAssist:CreateSlider({
+		Name = 'Shake Strength',
+		Min = 0,
+		Max = 100,
+		Default = 40,
+		Darker = true,
+		Visible = false,
+		Tooltip = 'master shake strength (0-100)'
+	})
+	ShakeHorizontal = AimAssist:CreateSlider({
+		Name = 'Shake Horizontal',
+		Min = 0,
+		Max = 100,
+		Default = 100,
+		Darker = true,
+		Visible = false,
+		Tooltip = 'horizontal (yaw) shake amount'
+	})
+	ShakeVertical = AimAssist:CreateSlider({
+		Name = 'Shake Vertical',
+		Min = 0,
+		Max = 100,
+		Default = 100,
+		Darker = true,
+		Visible = false,
+		Tooltip = 'vertical (pitch) shake amount'
+	})
+	ShakeHSmooth = AimAssist:CreateSlider({
+		Name = 'Shake Horizontal Smoothness',
+		Min = 0.5,
+		Max = 20,
+		Default = 8,
+		Decimal = 10,
+		Darker = true,
+		Visible = false,
+		Tooltip = 'how quickly horizontal shake follows its noise'
+	})
+	ShakeVSmooth = AimAssist:CreateSlider({
+		Name = 'Shake Vertical Smoothness',
+		Min = 0.5,
+		Max = 20,
+		Default = 8,
+		Decimal = 10,
+		Darker = true,
+		Visible = false,
+		Tooltip = 'how quickly vertical shake follows its noise'
 	})
 end)
 	

@@ -3594,6 +3594,12 @@ run(function()
 	local AimPart
 	local ViewMode
 	local PriorityMode
+	local ShakeToggle
+	local ShakeStrength
+	local ShakeHorizontal
+	local ShakeVertical
+	local ShakeHSmooth
+	local ShakeVSmooth
 	local WorkWithProjectiles
 	local projRayCheck = RaycastParams.new()
 	projRayCheck.FilterType = Enum.RaycastFilterType.Include
@@ -3633,6 +3639,7 @@ run(function()
 	local lastValidTarget = nil
 	local lastValidTime = 0
 	local GRACE_PERIOD = 0.15
+	local shakeInst = nil
 	local aimTarget = nil
 	local aimReactAt = 0
 	local rng = Random.new()
@@ -3718,6 +3725,23 @@ run(function()
 				AimAssist:Clean(function()
 					pcall(function() runService:UnbindFromRenderStep(aimBindName) end)
 				end)
+				if not shakeInst and vape.Libraries.aimshake then
+					shakeInst = vape.Libraries.aimshake.new()
+				end
+				if shakeInst then
+					shakeInst.dead = nil
+					AimAssist:Clean(function() shakeInst.dead = true end)
+					shakeInst:bind('NYXAimShakeBW', function()
+						return {
+							Enabled = AimAssist.Enabled and ShakeToggle and ShakeToggle.Enabled and entitylib.isAlive,
+							Strength = ShakeStrength and ShakeStrength.Value or 0,
+							Horizontal = ShakeHorizontal and ShakeHorizontal.Value or 0,
+							Vertical = ShakeVertical and ShakeVertical.Value or 0,
+							HSmooth = ShakeHSmooth and ShakeHSmooth.Value or 8,
+							VSmooth = ShakeVSmooth and ShakeVSmooth.Value or 8,
+						}
+					end)
+				end
 				runService:BindToRenderStep(aimBindName, Enum.RenderPriority.Camera.Value + 1, (function(dt)
 					dt = math.min(dt, 1 / 30)
 
@@ -4001,6 +4025,64 @@ run(function()
 
 	KillauraTarget = AimAssist:CreateToggle({
 		Name = 'Use Killaura Target',
+	})
+
+	ShakeToggle = AimAssist:CreateToggle({
+		Name = 'Shake',
+		Default = false,
+		Tooltip = 'visual camera shake while aiming',
+		Function = function(callback)
+			for _, opt in {ShakeStrength, ShakeHorizontal, ShakeVertical, ShakeHSmooth, ShakeVSmooth} do
+				if opt and opt.Object then opt.Object.Visible = callback end
+			end
+		end
+	})
+	ShakeStrength = AimAssist:CreateSlider({
+		Name = 'Shake Strength',
+		Min = 0,
+		Max = 100,
+		Default = 40,
+		Darker = true,
+		Visible = false,
+		Tooltip = 'master shake strength (0-100)'
+	})
+	ShakeHorizontal = AimAssist:CreateSlider({
+		Name = 'Shake Horizontal',
+		Min = 0,
+		Max = 100,
+		Default = 100,
+		Darker = true,
+		Visible = false,
+		Tooltip = 'horizontal (yaw) shake amount'
+	})
+	ShakeVertical = AimAssist:CreateSlider({
+		Name = 'Shake Vertical',
+		Min = 0,
+		Max = 100,
+		Default = 100,
+		Darker = true,
+		Visible = false,
+		Tooltip = 'vertical (pitch) shake amount'
+	})
+	ShakeHSmooth = AimAssist:CreateSlider({
+		Name = 'Shake Horizontal Smoothness',
+		Min = 0.5,
+		Max = 20,
+		Default = 8,
+		Decimal = 10,
+		Darker = true,
+		Visible = false,
+		Tooltip = 'how quickly horizontal shake follows its noise'
+	})
+	ShakeVSmooth = AimAssist:CreateSlider({
+		Name = 'Shake Vertical Smoothness',
+		Min = 0.5,
+		Max = 20,
+		Default = 8,
+		Decimal = 10,
+		Darker = true,
+		Visible = false,
+		Tooltip = 'how quickly vertical shake follows its noise'
 	})
 
 	ShopCheck = AimAssist:CreateToggle({
